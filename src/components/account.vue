@@ -57,24 +57,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useAccountsStore } from '@/stores/accounts'
-import type { Account } from '@/types/account'
+import type { Account, AccountLabel } from '@/types/account'
 
 const accountsStore = useAccountsStore()
 
-const props = defineProps({
-  account: {
-    type: Object as () => Account,
-    required: true,
-  },
-})
+const props = defineProps<{ account: Account }>()
 
 const isLoginError = ref(false)
 const isPasswordError = ref(false)
 
-// Локальная строка для поля label; отображаем массив как "a; b; c"
 const labelString = ref(arrayToString(props.account.label))
 
-// Если массив в сторе изменился извне — обновляем строку
 watch(
   () => props.account.label,
   (newVal) => {
@@ -85,6 +78,10 @@ watch(
 
 function validateAndSave(account: Account) {
   const newLabels = stringToArray(labelString.value)
+  const stored = accountsStore.accounts.find((a) => a.id === account.id)
+  if (stored) {
+    stored.label = newLabels
+  }
 
   const login = account.login ?? ''
   const loginEmpty = login.trim().length === 0
@@ -99,21 +96,22 @@ function validateAndSave(account: Account) {
   }
 
   if (!isLoginError.value && !isPasswordError.value) {
-    account.label = newLabels
-    accountsStore.updateAccount(account)
+    if (accountsStore.updateAccount) {
+      accountsStore.updateAccount(stored ?? account)
+    }
   }
 }
 
-function arrayToString(arr: string[]) {
+function arrayToString(arr: AccountLabel[] | undefined) {
   if (!Array.isArray(arr) || arr.length === 0) return ''
-  return arr.join('; ')
+  return arr.map((item) => item.text).join('; ')
 }
 
-function stringToArray(s: string) {
+function stringToArray(s: string | undefined): AccountLabel[] {
   if (!s) return []
   return s
     .split(';')
-    .map((x) => x.trim())
-    .filter((x) => x.length > 0)
+    .map((x) => ({ text: x.trim() }))
+    .filter((x) => x.text.length > 0)
 }
 </script>
